@@ -1,0 +1,200 @@
+openapi: 3.0.3
+info:
+  title: Shop API
+  description: Stateless in-memory product catalog for Kubernetes live-lab practice.
+  version: 1.0.0
+servers:
+  - url: http://localhost:8080
+    description: Local development
+  - url: http://shop-api:8080
+    description: In-cluster Service (namespace live-lab)
+paths:
+  /health:
+    get:
+      summary: Liveness probe
+      operationId: getHealth
+      responses:
+        "200":
+          description: Process is alive
+          headers:
+            X-App-Version:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+  /ready:
+    get:
+      summary: Readiness probe
+      operationId: getReady
+      responses:
+        "200":
+          description: Ready to accept traffic
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StatusResponse"
+        "503":
+          description: Not ready (startup delay)
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/NotReadyResponse"
+  /api/v1/info:
+    get:
+      summary: Instance info for load balancing / blue-green checks
+      operationId: getInfo
+      responses:
+        "200":
+          description: Instance metadata
+          headers:
+            X-App-Version:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/InfoResponse"
+  /api/v1/products:
+    get:
+      summary: List all products
+      operationId: listProducts
+      responses:
+        "200":
+          description: Product list
+          headers:
+            X-App-Version:
+              schema:
+                type: string
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ProductListResponse"
+    post:
+      summary: Create a product
+      operationId: createProduct
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ProductInput"
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "400":
+          description: Invalid input
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "409":
+          description: Product ID already exists
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /api/v1/products/{id}:
+    get:
+      summary: Get product by ID
+      operationId: getProduct
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        "200":
+          description: Product found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Product"
+        "404":
+          description: Not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  schemas:
+    StatusResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: ok
+    NotReadyResponse:
+      type: object
+      properties:
+        status:
+          type: string
+          example: not_ready
+        reason:
+          type: string
+          example: startup delay in progress
+    InfoResponse:
+      type: object
+      properties:
+        version:
+          type: string
+          example: v1
+        hostname:
+          type: string
+        pod:
+          type: string
+        timestamp:
+          type: string
+          format: date-time
+    Product:
+      type: object
+      required: [id, name, price]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+          format: double
+        currency:
+          type: string
+          default: USD
+    ProductInput:
+      type: object
+      required: [id, name, price]
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        description:
+          type: string
+        price:
+          type: number
+        currency:
+          type: string
+    ProductListResponse:
+      type: object
+      properties:
+        version:
+          type: string
+        count:
+          type: integer
+        products:
+          type: array
+          items:
+            $ref: "#/components/schemas/Product"
+    ErrorResponse:
+      type: object
+      properties:
+        error:
+          type: string
